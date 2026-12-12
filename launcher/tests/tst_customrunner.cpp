@@ -748,6 +748,7 @@ void TestCustomRunner::notFoundCustomRunnerOffersLocate()
         QVERIFY(!s.runners.isRunnable(spec->id));
         QVERIFY(RunnerUi::statusDetail(s, *spec, st).contains(QStringLiteral("gone")));
 
+        s.settings.setRunnerExpanded(spec->id, true); // the card open: what is checked is inside it
         RunnersPage page(s);
         page.resize(1280, 800);
         page.show();
@@ -864,6 +865,7 @@ void TestCustomRunner::removeAsksOnlyForAnInstalledRunner()
         // already missing: nothing can be lost, so one click removes it and no question is asked
         Services s;
         QCOMPARE(s.runners.status(spec->id).state, RunnerManager::State::Missing);
+        s.settings.setRunnerExpanded(spec->id, true); // the card open: what is checked is inside it
         RunnersPage page(s);
         page.resize(1280, 800);
         page.show();
@@ -882,6 +884,7 @@ void TestCustomRunner::removeAsksOnlyForAnInstalledRunner()
         // still installed: the question comes first, and nothing changes until it is answered
         Services s;
         QCOMPARE(s.runners.status(spec->id).state, RunnerManager::State::Installed);
+        s.settings.setRunnerExpanded(spec->id, true); // the card open: what is checked is inside it
         RunnersPage page(s);
         page.resize(1280, 800);
         page.show();
@@ -994,6 +997,7 @@ void TestCustomRunner::customRunnerCardOffersRemoveInEveryState()
         Services s;
         const RunnerManager::Status st = s.runners.status(spec->id);
         QVERIFY2(st.state == c.state, qPrintable(QStringLiteral("state %1, wanted %2").arg(int(st.state)).arg(int(c.state))));
+        s.settings.setRunnerExpanded(spec->id, true); // the card open: what is checked is inside it
         RunnersPage page(s);
         page.resize(1280, 800);
         page.show();
@@ -1192,6 +1196,7 @@ void TestCustomRunner::rebuildInstalledCustomRunnerInPlace()
     QVERIFY(s.runners.isRunnable(id));
 
     // Play runs what the first build installed; Rebuild builds the folder again in place.
+    s.settings.setRunnerExpanded(id, true); // the card open: Rebuild is inside it
     RunnersPage runners(s);
     runners.resize(1280, 800);
     runners.show();

@@ -64,6 +64,7 @@
 #include <QTimer>
 
 #include <memory>
+#include <tuple>
 
 namespace {
 
@@ -644,7 +645,8 @@ QStringList DevLever::states()
         QStringLiteral("in-game-paused"), QStringLiteral("in-game-fitted"), QStringLiteral("in-game-fullscreen-hint"),
         QStringLiteral("in-game-fullscreen"), QStringLiteral("in-game-crashed"), QStringLiteral("in-game-device-removed"),
         QStringLiteral("in-game-boot-error"), QStringLiteral("in-game-back-to-library"),
-        QStringLiteral("runners"), QStringLiteral("runners-install-confirm"), QStringLiteral("runners-building"),
+        QStringLiteral("runners"), QStringLiteral("runners-expanded"), QStringLiteral("runners-expanded-all"), QStringLiteral("runners-attention"),
+        QStringLiteral("runners-install-confirm"), QStringLiteral("runners-building"),
         QStringLiteral("runners-options"), QStringLiteral("runners-sandbar"), QStringLiteral("runners-larp"), QStringLiteral("runners-larp-gimzzy"),
         QStringLiteral("runners-larp-gimzzy-terms"), QStringLiteral("runners-larp-setup"), QStringLiteral("runners-larp-gimzzy-setup"),
         QStringLiteral("runners-install-confirm-sandbar"), QStringLiteral("runners-mirror"),
@@ -1265,6 +1267,61 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
         }
     } else if (st.startsWith(QLatin1String("runners"))) {
         w.showPage(Page::Runners);
+        // the cards a state is about, open; every other card shut to its strip, as a player first sees them
+        QStringList open;
+        const QString lite = QStringLiteral("victory-lite");
+        if (st == QLatin1String("runners-expanded"))
+            open << QStringLiteral("larp-amd");
+        else if (st == QLatin1String("runners-expanded-all")) {
+            for (const RunnerSpec* spec : s.runners.specs())
+                open << spec->id;
+        } else if (st == QLatin1String("runners-sandbar") || st == QLatin1String("runners-larp") || st == QLatin1String("runners-larp-gimzzy"))
+            open << st.mid(QStringLiteral("runners-").size());
+        else if (st.endsWith(QLatin1String("-terms")) && st.startsWith(QLatin1String("runners-larp")))
+            open << st.mid(QStringLiteral("runners-").size()).chopped(QStringLiteral("-terms").size());
+        else if (st.endsWith(QLatin1String("-setup")))
+            open << st.mid(QStringLiteral("runners-").size()).chopped(QStringLiteral("-setup").size());
+        else if (st == QLatin1String("runners-mirror") || st == QLatin1String("runners-rollback"))
+            open << QStringLiteral("darner");
+        else if (st == QLatin1String("runners-options") || st == QLatin1String("runners-victory-lite") || st == QLatin1String("runners-building")
+                 || st == QLatin1String("runners-install-error") || st == QLatin1String("runners-toolchains-msvc-missing-card"))
+            open << lite;
+        else if (st == QLatin1String("runners-custom-not-found")) {
+            for (const RunnerSpec* spec : s.runners.specs())
+                if (spec->custom)
+                    open << spec->id;
+        }
+        s.settings.setExpandedRunners(open);
+        if (st == QLatin1String("runners-attention")) {
+            // what needs the player, on shut cards: an update, a setup step that failed, an install that failed
+            RunnerManager::Status larp;
+            larp.state = RunnerManager::State::Installed;
+            larp.pinnedVersion = larp.installedVersion = Runners::find(QStringLiteral("larp"))->pinnedVersion();
+            larp.executable = QCoreApplication::applicationFilePath();
+            s.runners.simulateForScreenshot(QStringLiteral("larp"), larp);
+            s.settings.setRunnerSetup(QStringLiteral("larp"), QStringLiteral("nvidiaProfile"),
+                                      {{QStringLiteral("outcome"), QStringLiteral("failed")},
+                                       {QStringLiteral("at"), QStringLiteral("2026-12-06T18:20:00Z")},
+                                       {QStringLiteral("line"), QStringLiteral("NVIDIA driver profile: the driver refused the setting (NvAPI_DRS_SaveSettings: status -1)")}});
+            RunnerManager::Status f;
+            f.state = RunnerManager::State::Failed;
+            f.pinnedVersion = Runners::find(lite)->pinnedVersion();
+            f.error = QStringLiteral("The build stopped: cargo exited with code 101 (linker link.exe not found). Nothing was installed.");
+            s.runners.simulateForScreenshot(lite, f);
+            // and the build it would try again waits for the C++ build tools
+            ToolchainReport r;
+            r.checked = true;
+            r.at = QDateTime::currentDateTimeUtc();
+            for (const auto& [tool, name, state] : {std::tuple{"git", "Git", ToolCheck::State::Ready}, std::tuple{"msvc", "the Visual Studio C++ build tools", ToolCheck::State::Missing},
+                                                    std::tuple{"rust", "Rust", ToolCheck::State::Ready}}) {
+                ToolCheck c;
+                c.tool = QLatin1String(tool);
+                c.name = QString::fromUtf8(name);
+                c.state = state;
+                r.tools << c;
+            }
+            s.toolchains.simulateForScreenshot(r);
+        }
         if (st.startsWith(QLatin1String("runners-toolchains-"))) {
             // what the probe would find on four kinds of PC: the notice and the cards follow the result
             ToolchainReport r;
@@ -1319,7 +1376,6 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
                 });
             }
         }
-        const QString lite = QStringLiteral("victory-lite");
         if (st == QLatin1String("runners-victory-lite")) {
             // the source build's card sits at the end of the list: scroll so that it is in the picture
             QTimer::singleShot(0, &w, [&w] {
@@ -1424,7 +1480,7 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
             f.pinnedVersion = Runners::find(lite)->pinnedVersion();
             f.error = QStringLiteral("The build stopped: cargo exited with code 101 (linker link.exe not found). Nothing was installed.");
             s.runners.simulateForScreenshot(lite, f);
-        } else if (st == QLatin1String("runners-update-available")) {
+        } else if (st == QLatin1String("runners-update-available") || st == QLatin1String("runners-attention")) {
             // a newer release whose digest is published, and one that publishes none (unverified)
             RunnerUpdate::Entry verified;
             verified.kind = RunnerUpdate::Kind::Release;

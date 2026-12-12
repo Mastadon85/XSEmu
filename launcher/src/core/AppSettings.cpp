@@ -668,6 +668,21 @@ void AppSettings::setAnnouncedUpdate(const QString& version) { write(Key::Announ
 QString AppSettings::librarySort() const { return read(Key::LibrarySort, QStringLiteral("recent")).toString(); }
 void AppSettings::setLibrarySort(const QString& sort) { write(Key::LibrarySort, sort); }
 
+QStringList AppSettings::expandedRunners() const { return read(Key::RunnersExpanded).toStringList(); }
+void AppSettings::setExpandedRunners(const QStringList& ids) { write(Key::RunnersExpanded, ids); }
+
+void AppSettings::setRunnerExpanded(const QString& id, bool expanded)
+{
+    QStringList ids = expandedRunners();
+    if (ids.contains(id) == expanded)
+        return;
+    if (expanded)
+        ids << id;
+    else
+        ids.removeAll(id);
+    setExpandedRunners(ids);
+}
+
 void AppSettings::addPlayTime(const QString& titleId, qint64 seconds, const QDateTime& endedAt)
 {
     QVariantMap all = readMap(Key::PlayStats);
