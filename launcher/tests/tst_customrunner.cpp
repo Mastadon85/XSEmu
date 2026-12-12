@@ -1116,6 +1116,7 @@ void TestCustomRunner::localRunnerDescriptionIsEditableAndSurvivesRestart()
     QCOMPARE(s.runners.spec(id)->summary, QStringLiteral("My port branch"));
     QCOMPARE(s.runners.spec(id)->repo, QStringLiteral("SavageCore/VIctory-NVIDIA"));
 
+    s.settings.setRunnerExpanded(id, true); // the card open: the description is inside it
     RunnersPage runners(s);
     runners.resize(1280, 800);
     runners.show();
