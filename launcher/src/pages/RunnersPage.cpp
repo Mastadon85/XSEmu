@@ -728,9 +728,12 @@ private:
         m_chevron->setAccessibleName(what.arg(m_spec.name));
 
         const bool installed = st.state == S::Installed || st.state == S::UpdateAvailable || st.state == S::BuiltIn;
-        const QString version = installed && !st.installedVersion.isEmpty() ? st.installedVersion : m_spec.pinnedVersion();
+        // installed: the copy it has; otherwise what Install takes, as its dialog names it (a repair of a
+        // left-over copy newer than the pin takes that copy's version)
+        const QString target = !st.updateVersion.isEmpty() ? st.updateVersion : !st.repairVersion.isEmpty() ? st.repairVersion : m_spec.pinnedVersion();
+        const QString version = installed && !st.installedVersion.isEmpty() ? st.installedVersion : target;
         m_version->setText(version.isEmpty() || m_spec.shipsWithLauncher() ? QString() : RunnerUi::versionLabel(m_spec, version));
-        m_version->setToolTip(installed ? QStringLiteral("The installed version") : QStringLiteral("The pinned version, which Install gets"));
+        m_version->setToolTip(installed ? QStringLiteral("The installed version") : QStringLiteral("The version Install gets"));
         m_version->setVisible(!expanded && !m_version->text().isEmpty());
 
         // the main action: what Install says on the open card, or Cancel while it installs
