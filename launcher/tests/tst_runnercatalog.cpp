@@ -1523,8 +1523,10 @@ void TestRunnerCatalog::vodkaIsItsAuthorsGitHubPackageWithTheFilesItsLauncherFet
 
     QStringList set;
     QStringList byDefault; // what a run gets with every option left at its default
-    for (const auto& [name, value] : vodka.environment)
-        set << byDefault << name;
+    for (const auto& [name, value] : vodka.environment) {
+        set << name;
+        byDefault << name;
+    }
     for (const RunnerSpec::Option& o : vodka.options) {
         for (const auto& [name, value] : o.environment) {
             set << name;
